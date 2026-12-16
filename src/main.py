@@ -3,6 +3,7 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
+from src.cargo_fetcher import Dependency, FetchError, fetch_direct_dependencies
 
 REQUIRED_KEYS = {
     "package_name",
@@ -15,10 +16,8 @@ REQUIRED_KEYS = {
 VALID_BOOLS = {"true", "false"}
 VALID_IMAGE_EXTS = {".png", ".svg", ".jpg", ".jpeg"}
 
-
 class ConfigError(Exception):
     pass
-
 
 @dataclass
 class AppConfig:
@@ -28,7 +27,6 @@ class AppConfig:
     package_version: str
     output_image: str
     ascii_tree_mode: bool
-
 
 def parse_cli_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -42,7 +40,6 @@ def parse_cli_args() -> argparse.Namespace:
     )
     return parser.parse_args()
 
-
 def parse_bool(raw_value: str, key_name: str) -> bool:
     normalized = raw_value.strip().lower()
     if normalized not in VALID_BOOLS:
@@ -50,7 +47,6 @@ def parse_bool(raw_value: str, key_name: str) -> bool:
             f"параметр '{key_name}' должен быть true или false, получено: '{raw_value}'"
         )
     return normalized == "true"
-
 
 def validate_repo(repo_url: str, test_mode: bool) -> str:
     cleaned = repo_url.strip()
@@ -67,7 +63,6 @@ def validate_repo(repo_url: str, test_mode: bool) -> str:
         raise ConfigError(f"некорректный URL репозитория: '{cleaned}'")
     return cleaned
 
-
 def validate_image_name(image_name: str) -> str:
     cleaned = image_name.strip()
     if not cleaned:
@@ -78,7 +73,6 @@ def validate_image_name(image_name: str) -> str:
             f"неподдерживаемое расширение изображения '{suffix}' (ожидается .png/.svg)"
         )
     return cleaned
-
 
 def load_csv_config(csv_path: str) -> AppConfig:
     path = Path(csv_path)
@@ -124,24 +118,26 @@ def load_csv_config(csv_path: str) -> AppConfig:
         ascii_tree_mode=ascii_mode,
     )
 
-
-def print_config(config: AppConfig) -> None:
-    print(f"package_name={config.package_name}")
-    print(f"repo_url={config.repo_url}")
-    print(f"test_repo_mode={config.test_repo_mode}")
-    print(f"package_version={config.package_version}")
-    print(f"output_image={config.output_image}")
-    print(f"ascii_tree_mode={config.ascii_tree_mode}")
-
+def print_dependencies(
+    package_name: str, version: str, deps: list[Dependency]
+) -> None:
+    print(f"Прямые зависимости пакета {package_name} ({version}):")
+    if not deps:
+        print("  (прямые зависимости отсутствуют)")
+        return
+    for dep in deps:
+        print(f"  - {dep.name} {dep.req}")
 
 def main() -> None:
     args = parse_cli_args()
     try:
         config = load_csv_config(args.config)
-        print_config(config)
-    except ConfigError as error:
-        print(f"Ошибка конфигурации: {error}")
-
+        deps = fetch_direct_dependencies(
+            config.repo_url, config.package_name, config.package_version
+        )
+        print_dependencies(config.package_name, config.package_version, deps)
+    except (ConfigError, FetchError) as error:
+        print(f"Ошибка: {error}")
 
 if __name__ == "__main__":
     main()

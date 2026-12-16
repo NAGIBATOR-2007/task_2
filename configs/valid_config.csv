@@ -1,7 +1,7 @@
 key,value
-package_name,requests
-repo_url,https://pypi.org
+package_name,serde
+repo_url,https://index.crates.io
 test_repo_mode,false
-package_version,2.31.0
+package_version,1.0.210
 output_image,graph.png
 ascii_tree_mode,true
