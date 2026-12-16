@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 from src.cargo_fetcher import FetchError
-from src.graph_builder import DependencyGraph, build_dependency_graph
+from src.graph_builder import (
+    DependencyGraph,
+    build_dependency_graph,
+    find_reverse_dependencies,
+)
 
 REQUIRED_KEYS = {
     "package_name",
@@ -38,6 +42,11 @@ def parse_cli_args() -> argparse.Namespace:
         type=str,
         required=True,
         help="Путь к CSV-файлу конфигурации",
+    )
+    parser.add_argument(
+        "--reverse",
+        action="store_true",
+        help="Вывести обратные зависимости для заданного пакета",
     )
     return parser.parse_args()
 
@@ -129,10 +138,27 @@ def print_graph(graph: DependencyGraph) -> None:
         for src, dst in graph.cycles:
             print(f"  {src} -> {dst}")
 
+def print_reverse_dependencies(target_pkg: str, dependents: list[str]) -> None:
+    print(f"Обратные зависимости для пакета {target_pkg}:")
+    if not dependents:
+        print("  (нет пакетов, зависящих от данного)")
+        return
+    for dep in dependents:
+        print(f"  <- {dep}")
+
 def main() -> None:
     args = parse_cli_args()
     try:
         config = load_csv_config(args.config)
+        if args.reverse:
+            dependents = find_reverse_dependencies(
+                config.package_name,
+                config.package_version,
+                config.repo_url,
+                config.test_repo_mode,
+            )
+            print_reverse_dependencies(config.package_name, dependents)
+            return
         graph = build_dependency_graph(
             config.package_name,
             config.package_version,

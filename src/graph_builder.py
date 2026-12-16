@@ -39,8 +39,8 @@ def parse_test_repo_file(file_path: str) -> dict[str, list[str]]:
     return repo_map
 
 def resolve_latest_version(repo_url: str, package_name: str) -> str:
-    import urllib.request
     import urllib.error
+    import urllib.request
     from src.cargo_fetcher import USER_AGENT, build_sparse_index_url
 
     cleaned_url = repo_url.rstrip("/")
@@ -57,7 +57,9 @@ def resolve_latest_version(repo_url: str, package_name: str) -> str:
                 data = json.loads(resp.read().decode("utf-8"))
                 return data["crate"]["max_version"]
         except (urllib.error.URLError, KeyError, json.JSONDecodeError) as err:
-            raise FetchError(f"не удалось определить версию для '{package_name}'") from err
+            raise FetchError(
+                f"не удалось определить версию для '{package_name}'"
+            ) from err
 
     url = build_sparse_index_url(cleaned_url, package_name)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -65,14 +67,16 @@ def resolve_latest_version(repo_url: str, package_name: str) -> str:
         with urllib.request.urlopen(req, timeout=15) as resp:
             lines = resp.read().decode("utf-8").splitlines()
     except urllib.error.URLError as err:
-        raise FetchError(f"не удалось получить индекс для '{package_name}'") from err
+        raise FetchError(
+            f"не удалось получить индекс для '{package_name}'"
+        ) from err
 
     for line in reversed(lines):
         stripped = line.strip()
         if not stripped:
             continue
         entry = json.loads(stripped)
-        if not entry.get("yanked", False):
+        if entry.get("yanked", False):
             return entry["vers"]
     raise FetchError(f"нет доступных версий для '{package_name}'")
 
@@ -114,3 +118,48 @@ def build_dependency_graph(
                 queue.append((dep_name, None))
 
     return graph
+
+def build_reverse_adjacency(
+    test_repo: dict[str, list[str]],
+) -> dict[str, list[str]]:
+    reverse_adj: dict[str, list[str]] = {pkg: [] for pkg in test_repo}
+    for pkg, deps in test_repo.items():
+        for dep in deps:
+            if dep not in reverse_adj:
+                reverse_adj[dep] = []
+            if pkg not in reverse_adj[dep]:
+                reverse_adj[dep].append(pkg)
+    return reverse_adj
+
+def find_reverse_dependencies(
+    target_pkg: str,
+    target_version: str,
+    repo_url: str,
+    test_mode: bool,
+) -> list[str]:
+    if test_mode:
+        test_repo = parse_test_repo_file(repo_url)
+        if target_pkg not in test_repo:
+            raise FetchError(
+                f"пакет '{target_pkg}' не найден в тестовом репозитории"
+            )
+        reverse_adj = build_reverse_adjacency(test_repo)
+    else:
+        graph = build_dependency_graph(
+            target_pkg, target_version, repo_url, False
+        )
+        reverse_adj = build_reverse_adjacency(graph.adjacency)
+
+    visited: set[str] = {target_pkg}
+    queue: deque[str] = deque([target_pkg])
+    dependents: list[str] = []
+
+    while queue:
+        current = queue.popleft()
+        for parent in reverse_adj.get(current, []):
+            if parent not in visited:
+                visited.add(parent)
+                dependents.append(parent)
+                queue.append(parent)
+
+    return dependents

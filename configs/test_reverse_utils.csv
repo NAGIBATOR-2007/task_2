@@ -1,0 +1,7 @@
+key,value
+package_name,UTILS
+repo_url,test_repos/diamond_graph.json
+test_repo_mode,true
+package_version,1.0.0
+output_image,rev_utils.png
+ascii_tree_mode,true
