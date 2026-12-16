@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 from src.cargo_fetcher import FetchError
-from src.graph_builder import (
-    DependencyGraph,
-    build_dependency_graph,
-    find_reverse_dependencies,
+from src.graph_builder import build_dependency_graph
+from src.visualizer import (
+    generate_ascii_tree,
+    generate_mermaid_text,
+    render_graph_svg,
 )
 
 REQUIRED_KEYS = {
@@ -19,7 +20,7 @@ REQUIRED_KEYS = {
     "ascii_tree_mode",
 }
 VALID_BOOLS = {"true", "false"}
-VALID_IMAGE_EXTS = {".png", ".svg", ".jpg", ".jpeg"}
+VALID_IMAGE_EXTS = {".svg"}
 
 class ConfigError(Exception):
     pass
@@ -42,11 +43,6 @@ def parse_cli_args() -> argparse.Namespace:
         type=str,
         required=True,
         help="Путь к CSV-файлу конфигурации",
-    )
-    parser.add_argument(
-        "--reverse",
-        action="store_true",
-        help="Вывести обратные зависимости для заданного пакета",
     )
     return parser.parse_args()
 
@@ -80,7 +76,7 @@ def validate_image_name(image_name: str) -> str:
     suffix = Path(cleaned).suffix.lower()
     if suffix not in VALID_IMAGE_EXTS:
         raise ConfigError(
-            f"неподдерживаемое расширение изображения '{suffix}' (ожидается .png/.svg)"
+            f"неподдерживаемое расширение '{suffix}' (ожидается .svg)"
         )
     return cleaned
 
@@ -128,44 +124,24 @@ def load_csv_config(csv_path: str) -> AppConfig:
         ascii_tree_mode=ascii_mode,
     )
 
-def print_graph(graph: DependencyGraph) -> None:
-    print(f"Граф зависимостей (корень: {graph.root}):")
-    for node, deps in graph.adjacency.items():
-        deps_str = ", ".join(deps) if deps else "(нет зависимостей)"
-        print(f"  {node} -> {deps_str}")
-    if graph.cycles:
-        print("Обнаружены циклические / повторные ссылки:")
-        for src, dst in graph.cycles:
-            print(f"  {src} -> {dst}")
-
-def print_reverse_dependencies(target_pkg: str, dependents: list[str]) -> None:
-    print(f"Обратные зависимости для пакета {target_pkg}:")
-    if not dependents:
-        print("  (нет пакетов, зависящих от данного)")
-        return
-    for dep in dependents:
-        print(f"  <- {dep}")
-
 def main() -> None:
     args = parse_cli_args()
     try:
         config = load_csv_config(args.config)
-        if args.reverse:
-            dependents = find_reverse_dependencies(
-                config.package_name,
-                config.package_version,
-                config.repo_url,
-                config.test_repo_mode,
-            )
-            print_reverse_dependencies(config.package_name, dependents)
-            return
         graph = build_dependency_graph(
             config.package_name,
             config.package_version,
             config.repo_url,
             config.test_repo_mode,
         )
-        print_graph(graph)
+        mermaid_code = generate_mermaid_text(graph)
+        print("=== Диаграмма Mermaid ===")
+        print(mermaid_code)
+        render_graph_svg(graph, config.output_image)
+        print(f"\nSVG-изображение сохранено в: {config.output_image}")
+        if config.ascii_tree_mode:
+            print("\n=== ASCII-дерево зависимостей ===")
+            print(generate_ascii_tree(graph))
     except (ConfigError, FetchError) as error:
         print(f"Ошибка: {error}")
 

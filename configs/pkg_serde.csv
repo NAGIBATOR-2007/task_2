@@ -1,0 +1,7 @@
+key,value
+package_name,serde
+repo_url,https://crates.io
+test_repo_mode,false
+package_version,1.0.210
+output_image,out/serde.svg
+ascii_tree_mode,true

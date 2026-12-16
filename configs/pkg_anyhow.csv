@@ -1,0 +1,7 @@
+key,value
+package_name,anyhow
+repo_url,https://crates.io
+test_repo_mode,false
+package_version,1.0.89
+output_image,out/anyhow.svg
+ascii_tree_mode,true

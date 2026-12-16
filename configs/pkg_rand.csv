@@ -1,0 +1,7 @@
+key,value
+package_name,rand
+repo_url,https://crates.io
+test_repo_mode,false
+package_version,0.8.5
+output_image,out/rand.svg
+ascii_tree_mode,true
