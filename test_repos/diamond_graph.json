@@ -1,0 +1,9 @@
+{
+  "APP": ["CORE", "UI", "NET"],
+  "CORE": ["UTILS"],
+  "UI": ["CORE", "THEME"],
+  "NET": ["CORE", "CRYPTO"],
+  "THEME": ["UTILS"],
+  "CRYPTO": ["UTILS"],
+  "UTILS": []
+}

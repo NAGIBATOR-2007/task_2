@@ -1,0 +1,7 @@
+key,value
+package_name,A
+repo_url,test_repos/cyclic_graph.json
+test_repo_mode,true
+package_version,1.0.0
+output_image,cycle.png
+ascii_tree_mode,true

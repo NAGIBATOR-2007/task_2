@@ -3,7 +3,8 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
-from src.cargo_fetcher import Dependency, FetchError, fetch_direct_dependencies
+from src.cargo_fetcher import FetchError
+from src.graph_builder import DependencyGraph, build_dependency_graph
 
 REQUIRED_KEYS = {
     "package_name",
@@ -118,24 +119,27 @@ def load_csv_config(csv_path: str) -> AppConfig:
         ascii_tree_mode=ascii_mode,
     )
 
-def print_dependencies(
-    package_name: str, version: str, deps: list[Dependency]
-) -> None:
-    print(f"Прямые зависимости пакета {package_name} ({version}):")
-    if not deps:
-        print("  (прямые зависимости отсутствуют)")
-        return
-    for dep in deps:
-        print(f"  - {dep.name} {dep.req}")
+def print_graph(graph: DependencyGraph) -> None:
+    print(f"Граф зависимостей (корень: {graph.root}):")
+    for node, deps in graph.adjacency.items():
+        deps_str = ", ".join(deps) if deps else "(нет зависимостей)"
+        print(f"  {node} -> {deps_str}")
+    if graph.cycles:
+        print("Обнаружены циклические / повторные ссылки:")
+        for src, dst in graph.cycles:
+            print(f"  {src} -> {dst}")
 
 def main() -> None:
     args = parse_cli_args()
     try:
         config = load_csv_config(args.config)
-        deps = fetch_direct_dependencies(
-            config.repo_url, config.package_name, config.package_version
+        graph = build_dependency_graph(
+            config.package_name,
+            config.package_version,
+            config.repo_url,
+            config.test_repo_mode,
         )
-        print_dependencies(config.package_name, config.package_version, deps)
+        print_graph(graph)
     except (ConfigError, FetchError) as error:
         print(f"Ошибка: {error}")
 
